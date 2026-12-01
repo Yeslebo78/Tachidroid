@@ -23,17 +23,21 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Initialiser la structure Android
-        run: |
-          flutter create --platforms=android --org com.tachidroid --project-name tachidroid .
-          sed -i 's/<application/<application android:usesCleartextTraffic="true"/g' android/app/src/main/AndroidManifest.xml
-
       - name: Initialiser la structure Android sans écraser pubspec.yaml
         run: |
           cp pubspec.yaml /tmp/pubspec.yaml
           flutter create --platforms=android --org com.tachidroid --project-name tachidroid .
           cp /tmp/pubspec.yaml pubspec.yaml
-          sed -i 's/<application/<application android:usesCleartextTraffic="true"/g' android/app/src/main/AndroidManifest.xml
+          python3 - << 'EOF'
+          from pathlib import Path
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest_path.read_text(encoding="utf-8")
+          target = "<application"
+          replacement = '<application android:usesCleartextTraffic="true"'
+          if target in content and 'android:usesCleartextTraffic=' not in content:
+              content = content.replace(target, replacement, 1)
+              manifest_path.write_text(content, encoding="utf-8")
+          EOF
 
       - name: Installer les dépendances
         run: flutter pub get
