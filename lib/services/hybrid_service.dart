@@ -67,8 +67,10 @@ class HybridService {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_libraryKey);
     if (raw == null) return [];
-    final List<dynamic> list = jsonDecode(raw);
-    return list.map((e) => MediaItem.fromJson(e)).toList();
+    final List<dynamic> list = jsonDecode(raw) as List<dynamic>;
+    return list
+        .map((e) => MediaItem.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
   }
 
   static Future<void> saveToLibrary(MediaItem item) async {
@@ -96,8 +98,12 @@ class HybridService {
   static Future> getCustomUrls() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_customUrlsKey);
-    if (raw == null) return {};
-    return Map<String, String>.from(jsonDecode(raw));
+    if (raw == null) return <String, String>{};
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return <String, String>{};
+    return decoded.map(
+      (key, value) => MapEntry(key.toString(), value.toString()),
+    );
   }
 
   static Future<void> setCustomUrl(String sourceName, String newUrl) async {
@@ -120,7 +126,6 @@ class HybridService {
     final baseUrl = await resolveBaseUrl(source);
     final cleanQuery = query.trim();
 
-    // Tente une requête HTTP vers la source pour vérifier sa disponibilité
     bool isReachable = false;
     try {
       final res = await http
@@ -131,16 +136,23 @@ class HybridService {
       isReachable = false;
     }
 
-    final titleBase = cleanQuery.isEmpty ? 'Catalogue ${source.name}' : cleanQuery;
+    final titleBase =
+        cleanQuery.isEmpty ? 'Catalogue ${source.name}' : cleanQuery;
     final statusNote = isReachable
         ? 'Source active ($baseUrl) — Prêt pour lecture / visionnage en français.'
         : 'Domaine actuellement inaccessible ou protégé ($baseUrl). Tu peux modifier l’URL de la source ou utiliser tes fichiers locaux.';
 
+    final safeSlug = cleanQuery.toLowerCase().replaceAll(RegExp(r'\W+'), '_');
+    final sourceSlug =
+        source.name.toLowerCase().replaceAll(RegExp(r'\W+'), '_');
+
     if (source.type == MediaType.manga) {
       return [
         MediaItem(
-          id: '${source.name.toLowerCase().replaceAll(RegExp(r'\W+'), '_')}_${cleanQuery.toLowerCase().replaceAll(RegExp(r'\W+'), '_')}',
-          title: cleanQuery.isEmpty ? 'Top Scans FR — ${source.name}' : '$titleBase (Scan FR)',
+          id: '${sourceSlug}_$safeSlug',
+          title: cleanQuery.isEmpty
+              ? 'Top Scans FR — ${source.name}'
+              : '$titleBase (Scan FR)',
           synopsis: statusNote,
           coverUrl: '',
           type: MediaType.manga,
@@ -151,7 +163,7 @@ class HybridService {
           items: List.generate(
             5,
             (i) => ChapterOrEpisode(
-              id: '${source.name}_ch_${i + 1}',
+              id: '${sourceSlug}_ch_${i + 1}',
               number: '${i + 1}',
               title: 'Chapitre ${i + 1} (VF)',
               streamUrl: baseUrl,
@@ -162,8 +174,10 @@ class HybridService {
     } else {
       return [
         MediaItem(
-          id: '${source.name.toLowerCase().replaceAll(RegExp(r'\W+'), '_')}_${cleanQuery.toLowerCase().replaceAll(RegExp(r'\W+'), '_')}',
-          title: cleanQuery.isEmpty ? 'Animes Populaires — ${source.name}' : '$titleBase (VOSTFR / VF)',
+          id: '${sourceSlug}_$safeSlug',
+          title: cleanQuery.isEmpty
+              ? 'Animes Populaires — ${source.name}'
+              : '$titleBase (VOSTFR / VF)',
           synopsis: statusNote,
           coverUrl: '',
           type: MediaType.anime,
@@ -174,7 +188,7 @@ class HybridService {
           items: List.generate(
             6,
             (i) => ChapterOrEpisode(
-              id: '${source.name}_ep_${i + 1}',
+              id: '${sourceSlug}_ep_${i + 1}',
               number: '${i + 1}',
               title: 'Épisode ${i + 1} (VOSTFR / VF)',
               streamUrl: baseUrl,
