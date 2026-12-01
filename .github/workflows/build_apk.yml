@@ -1,0 +1,41 @@
+name: Compiler APK TachiDroid
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Configurer Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Initialiser la structure Android
+        run: |
+          flutter create --platforms=android --org com.tachidroid --project-name tachidroid .
+          sed -i 's/<application/<application android:usesCleartextTraffic="true"/g' android/app/src/main/AndroidManifest.xml
+
+      - name: Installer les dépendances
+        run: flutter pub get
+
+      - name: Compiler l'APK (Galaxy A50 ARM64)
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Publier l'APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TachiDroid-GalaxyA50
+          path: build/app/outputs/flutter-apk/app-release.apk
