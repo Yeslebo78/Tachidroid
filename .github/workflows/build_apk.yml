@@ -25,9 +25,13 @@ jobs:
 
       - name: Initialiser la structure Android sans écraser pubspec.yaml
         run: |
-          cp pubspec.yaml /tmp/pubspec.yaml
+          if [ -f pubspec.yaml ]; then
+            cp pubspec.yaml /tmp/pubspec.yaml
+          fi
           flutter create --platforms=android --org com.tachidroid --project-name tachidroid .
-          cp /tmp/pubspec.yaml pubspec.yaml
+          if [ -f /tmp/pubspec.yaml ]; then
+            cp /tmp/pubspec.yaml pubspec.yaml
+          fi
           python3 - << 'EOF'
           from pathlib import Path
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
